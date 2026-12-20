@@ -1,0 +1,887 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FlashRemake — Facial Composite Editor</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --panel: #ffffff;
+    --panel-alt: #f8fafc;
+    --text: #0f172a;
+    --muted: #64748b;
+    --line: #cbd5e1;
+    --btn: #f1f5f9;
+    --btn-hover: #e2e8f0;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-soft: #dbeafe;
+    --accent-text: #1e40af;
+    --danger: #dc2626;
+    --danger-soft: #fee2e2;
+    --shadow: 0 1px 3px rgba(0,0,0,.08);
+    --radius: 8px;
+  }
+
+  body.dark {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-alt: #0f172a;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --line: #334155;
+    --btn: #334155;
+    --btn-hover: #475569;
+    --accent: #3b82f6;
+    --accent-hover: #60a5fa;
+    --accent-soft: #1e3a5f;
+    --accent-text: #bfdbfe;
+    --danger: #ef4444;
+    --danger-soft: #450a0a;
+    --shadow: 0 2px 6px rgba(0,0,0,.35);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    transition: background .15s, color .15s;
+  }
+
+  header {
+    height: 48px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    gap: 12px;
+    box-shadow: var(--shadow);
+  }
+  .logo { font-weight: 700; font-size: 16px; letter-spacing: -.3px; }
+  .topnote { color: var(--muted); font-size: 12px; }
+  .header-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+  button, select, input { font: inherit; }
+  button {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--btn);
+    color: var(--text);
+    padding: 6px 10px;
+    cursor: pointer;
+    transition: background .12s, border-color .12s, opacity .12s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  button:hover:not(:disabled) { background: var(--btn-hover); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+  button.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent-text);
+    font-weight: 600;
+  }
+  button.danger {
+    color: var(--danger);
+    border-color: transparent;
+    background: transparent;
+  }
+  button.danger:hover:not(:disabled) {
+    background: var(--danger-soft);
+    border-color: var(--danger);
+  }
+
+  select, input[type=search], input[type=number] {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--text);
+    padding: 6px 8px;
+  }
+  select:focus, input:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: 320px 230px minmax(360px, 1fr);
+    gap: 10px;
+    padding: 10px;
+    height: calc(100vh - 48px);
+    min-height: 580px;
+  }
+
+  .panel {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+  .phead {
+    padding: 9px 12px;
+    flex: none;
+    border-bottom: 1px solid var(--line);
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: .6px;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: var(--panel-alt);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* Component Library */
+  .categorybar {
+    padding: 8px;
+    display: grid;
+    gap: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  .numberadd {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .numberadd input { width: 72px; padding: 4px 6px; }
+  .numberadd button { margin-left: auto; padding: 4px 10px; }
+
+  .grid {
+    padding: 8px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    overflow: auto;
+    align-content: start;
+    flex: 1;
+    scrollbar-width: thin;
+  }
+  .tile {
+    position: relative;
+    aspect-ratio: 1;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #fff;
+    padding: 4px;
+    cursor: pointer;
+    transition: transform .1s, border-color .1s, box-shadow .1s;
+  }
+  .tile:hover {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft);
+    transform: translateY(-1px);
+  }
+  .tile img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .tile span {
+    position: absolute;
+    left: 3px;
+    top: 3px;
+    background: rgba(15, 23, 42, .8);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 14px;
+    padding: 0 4px;
+    border-radius: 4px;
+  }
+  .pfoot {
+    border-top: 1px solid var(--line);
+    padding: 6px 10px;
+    color: var(--muted);
+    font-size: 11px;
+    background: var(--panel-alt);
+  }
+
+  /* Selected Features / Layers */
+  .featurelist {
+    overflow: auto;
+    flex: 1;
+    padding: 6px;
+  }
+  .empty-state {
+    padding: 20px 12px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .feature {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 6px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    cursor: pointer;
+    margin-bottom: 4px;
+    transition: background .1s, border-color .1s;
+  }
+  .feature:hover { background: var(--btn); }
+  .feature.selected {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
+  .feature img {
+    width: 44px;
+    height: 36px;
+    object-fit: contain;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    flex: none;
+  }
+  .feature .meta {
+    font-size: 11px;
+    line-height: 1.3;
+    min-width: 0;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .feature .meta b { display: block; font-size: 12px; text-transform: capitalize; }
+  .feature .quick-del {
+    padding: 2px 6px;
+    font-size: 14px;
+    line-height: 1;
+    opacity: .6;
+  }
+  .feature:hover .quick-del, .feature.selected .quick-del { opacity: 1; }
+
+  .controls {
+    border-top: 1px solid var(--line);
+    padding: 10px;
+    display: grid;
+    gap: 8px;
+    background: var(--panel-alt);
+  }
+  .controltitle {
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: .4px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .row { display: flex; align-items: center; gap: 6px; }
+  .row label { width: 46px; font-size: 12px; color: var(--muted); }
+  .row input[type=range] { flex: 1; min-width: 40px; accent-color: var(--accent); }
+  .value { width: 38px; text-align: right; font-size: 11px; font-variant-numeric: tabular-nums; }
+  .controlbuttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .controlbuttons .full { grid-column: 1 / -1; }
+
+  /* Workspace */
+  .workspace { min-height: 0; position: relative; }
+  .canvaswrap {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    overflow: hidden;
+    background:
+      radial-gradient(var(--line) 1px, transparent 1px) 0 0 / 16px 16px,
+      var(--bg);
+  }
+  #face {
+    display: block;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.12);
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    aspect-ratio: 295 / 400;
+    touch-action: none;
+    cursor: grab;
+  }
+  #face:active { cursor: grabbing; }
+
+  .status {
+    width: 100%;
+    border-top: 1px solid var(--line);
+    padding: 6px 12px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--panel-alt);
+  }
+  .workspacebuttons {
+    padding: 8px 10px;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+    border-top: 1px solid var(--line);
+    width: 100%;
+    background: var(--panel);
+  }
+  input[type=file] { display: none; }
+
+  @media (max-width: 900px) {
+    main { height: auto; grid-template-columns: minmax(260px, 1fr) 210px; }
+    .workspace { grid-column: 1 / -1; min-height: 540px; }
+    .grid { max-height: 340px; }
+  }
+  @media (max-width: 600px) {
+    main { display: flex; flex-direction: column; height: auto; }
+    .workspace { min-height: 480px; }
+    .featurelist { max-height: 180px; }
+    .grid { grid-template-columns: repeat(5, 1fr); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">FlashRemake</div>
+  <div class="topnote">Facial Composite Editor</div>
+  <div class="header-actions">
+    <button id="undo" title="Undo (Ctrl+Z)" disabled>↩ Undo</button>
+    <button id="redo" title="Redo (Ctrl+Y)" disabled>↪ Redo</button>
+    <button id="theme">🌙 Dark mode</button>
+  </div>
+</header>
+
+<main>
+  <section class="panel">
+    <div class="phead">Component Library</div>
+    <div class="categorybar">
+      <select id="category" aria-label="Component category"></select>
+      <input id="search" type="search" placeholder="Filter by piece #..." aria-label="Search components">
+      <div class="numberadd">
+        <label for="pieceNumber">Piece #</label>
+        <input id="pieceNumber" type="number" min="1" step="1" value="1">
+        <button id="addNumber" class="primary">Add</button>
+      </div>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="pfoot" id="range">Click a tile to add it to the face.</div>
+  </section>
+
+  <section class="panel">
+    <div class="phead">
+      <span>Layers</span>
+      <span id="layerCount">0</span>
+    </div>
+    <div class="featurelist" id="featurelist">
+      <div class="empty-state">No features yet.<br>Click a component on the left to begin.</div>
+    </div>
+    <div class="controls">
+      <div class="controltitle">Selected Feature</div>
+      <div class="row">
+        <label for="opacity">Opacity</label>
+        <input id="opacity" type="range" min="0" max="100" value="100">
+        <span class="value" id="opv">100%</span>
+      </div>
+      <div class="row">
+        <label for="scale">Size</label>
+        <input id="scale" type="range" min="30" max="200" value="100">
+        <span class="value" id="scv">100%</span>
+      </div>
+      <div class="controlbuttons">
+        <button id="front" title="Move layer up">↑ Forward</button>
+        <button id="back" title="Move layer down">↓ Backward</button>
+        <button id="flip" title="Flip horizontally">⇆ Flip H</button>
+        <button id="delete" class="danger" title="Delete selected (Del)">🗑 Delete</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel workspace">
+    <div class="phead" style="width:100%">
+      <span>Face Area</span>
+      <span style="font-weight:400;text-transform:none;letter-spacing:0">Drag to move · Arrows to nudge</span>
+    </div>
+    <div class="canvaswrap">
+      <canvas id="face" width="590" height="800"></canvas>
+    </div>
+    <div class="status">
+      <span id="active">Active Feature: none</span>
+      <span id="xy">X: 0 &nbsp; Y: 0</span>
+    </div>
+    <div class="workspacebuttons">
+      <button id="autoselect" class="active" title="Automatically select the feature you click">Autoselect: ON</button>
+      <button id="guide" title="Show vertical center alignment guide">Center Guide</button>
+      <button id="clear">Clear All</button>
+      <button id="save">Save JSON</button>
+      <button id="load">Load JSON</button>
+      <button id="export" class="primary">Export PNG</button>
+      <input id="file" type="file" accept="application/json">
+    </div>
+  </section>
+</main>
+
+<script>
+// ⬇️ KEEP YOUR ORIGINAL `const assets = { ... };` LINE HERE ⬇️
+const assets = {}; // <-- replace this line with your original assets object
+
+const $ = id => document.getElementById(id);
+const canvas = $('face');
+const ctx = canvas.getContext('2d');
+
+const categories = Object.keys(assets);
+let items = [];
+let selectedId = null;
+let autoSelect = true;
+let showGuide = false;
+let dragging = null;
+let nextId = 1;
+const imgCache = new Map();
+
+// Undo/Redo stacks
+const history = [];
+let historyIndex = -1;
+
+function snapshot() {
+  const state = JSON.stringify({ items, selectedId });
+  if (history[historyIndex] === state) return;
+  history.splice(historyIndex + 1);
+  history.push(state);
+  if (history.length > 50) history.shift();
+  historyIndex = history.length - 1;
+  updateUndoRedo();
+}
+
+function restore(index) {
+  if (index < 0 || index >= history.length) return;
+  historyIndex = index;
+  const state = JSON.parse(history[historyIndex]);
+  items = state.items;
+  selectedId = state.selectedId;
+  renderAll();
+  updateUndoRedo();
+}
+
+function updateUndoRedo() {
+  $('undo').disabled = historyIndex <= 0;
+  $('redo').disabled = historyIndex >= history.length - 1;
+}
+
+function getImg(src) {
+  if (!imgCache.has(src)) {
+    const img = new Image();
+    img.src = src;
+    img.onload = () => draw();
+    imgCache.set(src, img);
+  }
+  return imgCache.get(src);
+}
+
+// Populate category dropdown with piece counts
+function initCategories() {
+  const sel = $('category');
+  sel.innerHTML = '';
+  categories.forEach(cat => {
+    const opt = document.createElement('option');
+    opt.value = cat;
+    opt.textContent = `${cat.charAt(0).toUpperCase() + cat.slice(1)} (${assets[cat].length})`;
+    sel.appendChild(opt);
+  });
+  renderGrid();
+}
+
+function renderGrid() {
+  const cat = $('category').value;
+  const q = $('search').value.trim().toLowerCase();
+  const list = (assets[cat] || []).filter(a => !q || String(a.n).includes(q));
+  const grid = $('grid');
+  grid.innerHTML = '';
+  list.forEach(a => {
+    const tile = document.createElement('div');
+    tile.className = 'tile';
+    tile.title = `Add ${cat} #${a.n}`;
+    tile.innerHTML = `<span>${a.n}</span><img src="${a.src}" alt="${cat} #${a.n}" loading="lazy">`;
+    tile.onclick = () => addPiece(cat, a);
+    grid.appendChild(tile);
+  });
+  $('pieceNumber').max = (assets[cat] || []).length || 1;
+  $('range').textContent = `Showing ${list.length} of ${(assets[cat] || []).length} in "${cat}".`;
+}
+
+function addPiece(cat, asset) {
+  const scale = 1.6;
+  const w = asset.w * scale;
+  const h = asset.h * scale;
+  const item = {
+    id: nextId++,
+    cat,
+    n: asset.n,
+    src: asset.src,
+    baseW: asset.w,
+    baseH: asset.h,
+    x: Math.round((canvas.width - w) / 2),
+    y: Math.round((canvas.height - h) / 2),
+    scale: 100,
+    opacity: 100,
+    flipX: false
+  };
+  items.push(item);
+  selectedId = item.id;
+  getImg(item.src);
+  snapshot();
+  renderAll();
+}
+
+function getSelected() {
+  return items.find(i => i.id === selectedId) || null;
+}
+
+function getItemBounds(item) {
+  const factor = (item.scale || 100) / 100 * 1.6;
+  return {
+    w: item.baseW * factor,
+    h: item.baseH * factor
+  };
+}
+
+function draw(forExport = false) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  if (showGuide && !forExport) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(37, 99, 235, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(canvas.width / 2, 0);
+    ctx.lineTo(canvas.width / 2, canvas.height);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  items.forEach(item => {
+    const img = getImg(item.src);
+    if (!img.complete) return;
+    const { w, h } = getItemBounds(item);
+    ctx.save();
+    ctx.globalAlpha = (item.opacity ?? 100) / 100;
+    if (item.flipX) {
+      ctx.translate(item.x + w, item.y);
+      ctx.scale(-1, 1);
+      ctx.drawImage(img, 0, 0, w, h);
+    } else {
+      ctx.drawImage(img, item.x, item.y, w, h);
+    }
+    ctx.restore();
+
+    if (!forExport && item.id === selectedId) {
+      ctx.save();
+      ctx.strokeStyle = '#2563eb';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.strokeRect(item.x, item.y, w, h);
+      ctx.restore();
+    }
+  });
+}
+
+function renderList() {
+  const list = $('featurelist');
+  $('layerCount').textContent = items.length;
+  if (!items.length) {
+    list.innerHTML = '<div class="empty-state">No features yet.<br>Click a component on the left to begin.</div>';
+    return;
+  }
+  list.innerHTML = '';
+  [...items].reverse().forEach(item => {
+    const el = document.createElement('div');
+    el.className = 'feature' + (item.id === selectedId ? ' selected' : '');
+    el.innerHTML = `
+      <img src="${item.src}" alt="">
+      <div class="meta"><b>${item.cat}</b>#${item.n}${item.flipX ? ' · flipped' : ''}</div>
+      <button class="danger quick-del" title="Remove">×</button>
+    `;
+    el.onclick = () => {
+      selectedId = item.id;
+      renderAll();
+    };
+    el.querySelector('.quick-del').onclick = e => {
+      e.stopPropagation();
+      items = items.filter(i => i.id !== item.id);
+      if (selectedId === item.id) selectedId = items.length ? items[items.length - 1].id : null;
+      snapshot();
+      renderAll();
+    };
+    list.appendChild(el);
+  });
+}
+
+function updateControls() {
+  const sel = getSelected();
+  const hasSel = !!sel;
+  ['opacity', 'scale', 'front', 'back', 'flip', 'delete'].forEach(id => $(id).disabled = !hasSel);
+  if (sel) {
+    $('opacity').value = sel.opacity;
+    $('opv').textContent = sel.opacity + '%';
+    $('scale').value = sel.scale || 100;
+    $('scv').textContent = (sel.scale || 100) + '%';
+    $('active').textContent = `Active Feature: ${sel.cat} #${sel.n}`;
+    $('xy').textContent = `X: ${Math.round(sel.x)}   Y: ${Math.round(sel.y)}`;
+    $('flip').classList.toggle('active', !!sel.flipX);
+  } else {
+    $('opacity').value = 100;
+    $('opv').textContent = '100%';
+    $('scale').value = 100;
+    $('scv').textContent = '100%';
+    $('active').textContent = 'Active Feature: none';
+    $('xy').textContent = 'X: 0   Y: 0';
+    $('flip').classList.remove('active');
+  }
+}
+
+function renderAll() {
+  draw();
+  renderList();
+  updateControls();
+}
+
+// Canvas Pointer Events
+function canvasPoint(e) {
+  const r = canvas.getBoundingClientRect();
+  return {
+    x: (e.clientX - r.left) * (canvas.width / r.width),
+    y: (e.clientY - r.top) * (canvas.height / r.height)
+  };
+}
+
+canvas.addEventListener('pointerdown', e => {
+  const p = canvasPoint(e);
+  if (autoSelect) {
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      const { w, h } = getItemBounds(it);
+      if (p.x >= it.x && p.x <= it.x + w && p.y >= it.y && p.y <= it.y + h) {
+        selectedId = it.id;
+        renderAll();
+        break;
+      }
+    }
+  }
+  const sel = getSelected();
+  if (!sel) return;
+  dragging = { id: sel.id, dx: p.x - sel.x, dy: p.y - sel.y, moved: false };
+  canvas.setPointerCapture(e.pointerId);
+});
+
+canvas.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  const sel = items.find(i => i.id === dragging.id);
+  if (!sel) return;
+  const p = canvasPoint(e);
+  sel.x = p.x - dragging.dx;
+  sel.y = p.y - dragging.dy;
+  dragging.moved = true;
+  draw();
+  updateControls();
+});
+
+canvas.addEventListener('pointerup', () => {
+  if (dragging && dragging.moved) snapshot();
+  dragging = null;
+});
+
+// UI Wiring
+$('category').onchange = renderGrid;
+$('search').oninput = renderGrid;
+
+function addByNumber() {
+  const cat = $('category').value;
+  const n = parseInt($('pieceNumber').value, 10);
+  const asset = (assets[cat] || []).find(a => a.n === n);
+  if (asset) addPiece(cat, asset);
+}
+$('addNumber').onclick = addByNumber;
+$('pieceNumber').addEventListener('keydown', e => { if (e.key === 'Enter') addByNumber(); });
+
+$('opacity').oninput = e => {
+  const sel = getSelected();
+  if (!sel) return;
+  sel.opacity = +e.target.value;
+  $('opv').textContent = sel.opacity + '%';
+  draw();
+};
+$('opacity').onchange = () => snapshot();
+
+$('scale').oninput = e => {
+  const sel = getSelected();
+  if (!sel) return;
+  sel.scale = +e.target.value;
+  $('scv').textContent = sel.scale + '%';
+  draw();
+};
+$('scale').onchange = () => snapshot();
+
+$('front').onclick = () => {
+  const idx = items.findIndex(i => i.id === selectedId);
+  if (idx >= 0 && idx < items.length - 1) {
+    [items[idx], items[idx + 1]] = [items[idx + 1], items[idx]];
+    snapshot();
+    renderAll();
+  }
+};
+
+$('back').onclick = () => {
+  const idx = items.findIndex(i => i.id === selectedId);
+  if (idx > 0) {
+    [items[idx], items[idx - 1]] = [items[idx - 1], items[idx]];
+    snapshot();
+    renderAll();
+  }
+};
+
+$('flip').onclick = () => {
+  const sel = getSelected();
+  if (!sel) return;
+  sel.flipX = !sel.flipX;
+  snapshot();
+  renderAll();
+};
+
+$('delete').onclick = () => {
+  if (!selectedId) return;
+  items = items.filter(i => i.id !== selectedId);
+  selectedId = items.length ? items[items.length - 1].id : null;
+  snapshot();
+  renderAll();
+};
+
+$('undo').onclick = () => restore(historyIndex - 1);
+$('redo').onclick = () => restore(historyIndex + 1);
+
+$('autoselect').onclick = e => {
+  autoSelect = !autoSelect;
+  e.target.classList.toggle('active', autoSelect);
+  e.target.textContent = `Autoselect: ${autoSelect ? 'ON' : 'OFF'}`;
+};
+
+$('guide').onclick = e => {
+  showGuide = !showGuide;
+  e.target.classList.toggle('active', showGuide);
+  draw();
+};
+
+$('clear').onclick = () => {
+  if (!items.length) return;
+  if (confirm('Clear all features from the face?')) {
+    items = [];
+    selectedId = null;
+    snapshot();
+    renderAll();
+  }
+};
+
+$('theme').onclick = e => {
+  const dark = document.body.classList.toggle('dark');
+  e.target.textContent = dark ? '☀️ Light mode' : '🌙 Dark mode';
+};
+
+$('save').onclick = () => {
+  const blob = new Blob([JSON.stringify({ items }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'flashremake-face.json';
+  a.click();
+};
+
+$('load').onclick = () => $('file').click();
+$('file').onchange = e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(reader.result);
+      items = Array.isArray(data.items) ? data.items : [];
+      nextId = Math.max(1, ...items.map(i => (i.id || 0) + 1));
+      selectedId = items.length ? items[items.length - 1].id : null;
+      items.forEach(i => getImg(i.src));
+      snapshot();
+      renderAll();
+    } catch {
+      alert('Could not load that JSON file.');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+};
+
+$('export').onclick = () => {
+  draw(true);
+  const a = document.createElement('a');
+  a.href = canvas.toDataURL('image/png');
+  a.download = 'flashremake-face.png';
+  a.click();
+  draw(false);
+};
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+    e.preventDefault();
+    restore(e.shiftKey ? historyIndex + 1 : historyIndex - 1);
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+    e.preventDefault();
+    restore(historyIndex + 1);
+    return;
+  }
+
+  const sel = getSelected();
+  if (!sel) return;
+  const step = e.shiftKey ? 10 : 1;
+  if (e.key === 'ArrowLeft')  { sel.x -= step; e.preventDefault(); draw(); updateControls(); snapshot(); }
+  if (e.key === 'ArrowRight') { sel.x += step; e.preventDefault(); draw(); updateControls(); snapshot(); }
+  if (e.key === 'ArrowUp')    { sel.y -= step; e.preventDefault(); draw(); updateControls(); snapshot(); }
+  if (e.key === 'ArrowDown')  { sel.y += step; e.preventDefault(); draw(); updateControls(); snapshot(); }
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    e.preventDefault();
+    $('delete').click();
+  }
+});
+
+initCategories();
+snapshot();
+renderAll();
+</script>
+</body>
+</html>
